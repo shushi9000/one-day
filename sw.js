@@ -1,9 +1,9 @@
 /* one day – offline + updates.
    Every file is kept under its own hash, so a new build only downloads the files that changed.
    The page itself is always asked from the network first: an update shows up on the next opening. */
-const BUILD = '20261209-120539-485971';
+const BUILD = '20261209-122319-485971';
 const FILES = {
-"index.html": "cde9cfff251b",
+"index.html": "ef013b711721",
 "manifest.webmanifest": "fcba64c2ae3d",
 "assets/player.z.txt": "1906dbcce6fc",
 "assets/boy1.z.txt": "a1e2c5d5d519",

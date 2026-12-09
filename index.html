@@ -4592,6 +4592,9 @@ body.playing #pwaBar{display:none}
   .hm-menu{margin-top:4.5vh!important;gap:0!important}
   .hm-item{font-size:9.6vw!important;line-height:1.1!important}
 }
+/* phone: walking on the left, the action on the right (mirrored), clear of the rounded corners and the notch */
+#touch,#touch .grp{flex-direction:row-reverse}
+#touch{left:calc(16px + env(safe-area-inset-left,0px));right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 /* phone: the controls panel speaks about touch, not keys */
 body.touch #pControls .keys{display:none}
 #pTouchKeys{display:none}
@@ -4606,7 +4609,7 @@ body.touch #pTouchKeys{display:block}
 <div id="pwaUpd" aria-live="polite"></div>
 <script>
 (() => {
-  const BUILD = '20261209-120539-485971';
+  const BUILD = '20261209-122319-485971';
   const $q = (s) => document.querySelector(s);
   const standalone = navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches);
   const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
@@ -4620,7 +4623,17 @@ body.touch #pTouchKeys{display:block}
     '<div><kbd>קדימה / אחורה</kbd><span>מחזיקים את הכפתור כדי ללכת</span></div>' +
     '<div><kbd>גרירה</kbd><span>גוררים אצבע על המסך כדי להסתכל מסביב</span></div>' +
     '<div><kbd>פעולה</kbd><span>לדבר, לשבת, להרים. אפשר גם לגעת במסך</span></div>' +
-    '<div><kbd>כפתור יציאה</kbd><span>תפריט</span></div></div>');
+    '<div><kbd>כפתור יציאה</kbd><span>תפריט</span></div>' +
+    '<div><kbd>vr view</kbd><span>הטלפון לרוחב בתוך משקפי VR, והמבט זז עם הראש. נגיעה: פעולה. נגיעה ארוכה: ללכת. שתי אצבעות: תפריט</span></div></div>');
+
+  // phone: "vr view" right on the home menu, under start (the same VR mode as in settings)
+  const go = $q('#go'), vrB = $q('#goVR');
+  if (phone && go && vrB && !$q('#goVRm')) {
+    go.insertAdjacentHTML('afterend', '<button class="hm-item" id="goVRm" type="button"><span class="scrib">vr view</span></button>');
+    const m = $q('#goVRm'), sync = () => { m.disabled = go.disabled; };
+    new MutationObserver(sync).observe(go, { attributes: true, attributeFilter: ['disabled'] }); sync();
+    m.addEventListener('click', () => { if (!go.disabled) vrB.click(); });
+  }
 
   // offline + the files kept on the phone
   if ('serviceWorker' in navigator && !inFrame && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
