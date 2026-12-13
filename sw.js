@@ -1,9 +1,9 @@
 /* one day – offline + updates.
    Every file is kept under its own hash, so a new build only downloads the files that changed.
    The page itself is always asked from the network first: an update shows up on the next opening. */
-const BUILD = '20261209-122319-485971';
+const BUILD = '20261213-222924-10a4d3';
 const FILES = {
-"index.html": "ef013b711721",
+"index.html": "287441274b54",
 "manifest.webmanifest": "fcba64c2ae3d",
 "assets/player.z.txt": "1906dbcce6fc",
 "assets/boy1.z.txt": "a1e2c5d5d519",
@@ -49,11 +49,11 @@ const FILES = {
 "assets/sfx/punch.mp3": "8b4cec857ee0",
 "assets/sfx/tinnitus.mp3": "e0997d3f14de",
 "assets/sfx/heartL.mp3": "4fc4d1804a13",
-"icons/maskable-512.png": "cb5319fdb5c8",
-"icons/icon-192.png": "bc10d67077ce",
-"icons/apple-touch-icon.png": "19c9b9084ed6",
-"icons/favicon-32.png": "56c8b9ee7c4d",
-"icons/icon-512.png": "39de525309cd",
+"icons/maskable-512.png": "06c45a30976b",
+"icons/icon-192.png": "5e8d18655f65",
+"icons/apple-touch-icon.png": "a9bc4fa5dfb2",
+"icons/favicon-32.png": "8d264111d2a1",
+"icons/icon-512.png": "78af43e4b99f",
 "vendor/three-bundle.js": "ff468c0ab094"
 };
 const CACHE = 'one-day-files';
