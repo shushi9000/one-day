@@ -2503,9 +2503,30 @@ function initAudio() {
 }
 const SFX = ['class', 'hall', 'yard', 'wind', 'atmos', 'drone', 'hum', 'whisper', 'breath', 'heartL', 'run', 'tinnitus', 'giggle', 'laughGroup', 'boyLaugh', 'jump', 'hit', 'punch', 'fall', 'creak', 'vibrate', 'shutter', 'beat'];
 const SB = {}, LOOPS = [];
+// ---- the recorded voices ----
+const VO_IDS = ["A01m", "A02f", "A03", "A04f", "B01", "B02", "B03", "B04", "B05", "B18", "B19f", "B19m", "B20f", "B20m", "C01", "C02f", "C02m", "C03f", "C03m", "C04f", "C04m", "C05f", "C05m", "C06", "C07", "D01f", "D01m", "D02f", "D02m", "D03f", "D03m", "D04f", "D04m", "D05f", "D06m", "D07f", "D08f", "E01f", "E02m", "H1f", "H2m", "H3f", "H4m", "H5f", "H6m", "N1", "N2", "N3", "N4", "N5", "N6", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12", "T13", "T14", "T15", "T16"];
+const VO_T = {"אתה, תחזור למקום שלך בצד, בבקשה.": "A03", "למה? מה רע לך שם?": "B02", "טוב. תעברי קדימה.": "B04", "בוקר טוב. נוכחות.": "B05", "יופי. כולם פה.": "B18", "עבודה בזוגות. יש לכם חצי דקה למצוא זוג. מי שלא מוצא - עובד לבד.": "C01", "זמן! כולם עם זוג?": "C06", "אתה... שוב לבד? טוב. תעבוד לבד.": "C07"}, VO_K = {"המקום הזה תפוס.": "A01", "אוף.": "A02", "סליחה… תפוס.": "A04", "המורה, אפשר לעבור מקום?": "B01", "סתם... לא נוח לי פה.": "B03", "וואי, נועה עושה מסיבה! היום!": "B19", "כל הכיתה מוזמנת!": "B20", "אה... כבר יש לי זוג.": "C02", "חחח איתך? לא.": "C03", "בוא, נעבוד ביחד!": "C04", "סליחה, אני עם מאיה.": "C05", "...ואז הוא פשוט הלך, חחח": "D01", "אז מה, באים היום אחרי בית ספר?": "D02", "ראית מה היא העלתה אתמול?": "D03", "חכו, תקשיבו מה קרה לי בבוקר": "D04", "הוא פה? חחח": "D05", "יו, תפתח!": "D06", "תהנה שם, יא לוזר": "D07", "בוכה? חחח": "D08", "תפוס.": "E01", "יו, מישהו רוצה להחליף איתי מקום? חחח": "E02"}, VO_TG = 'mfmfmfmfmmfmfmff';
+const voHas = id => !!(AC && SB['vo_' + id]);
+// the gender of the model this person wears (the real models), else of the stand-in figure
+function voGirl(p) { if (!p) return false; const d = p.real && p.real.t && p.real.t.def; if (d && d.g) return d.g === 'f' || d.g === 't'; return !!(p.cols && p.cols.girl); }
+// play a clip from where the speaker stands; kids a little higher and quicker than the takes (they are 12, the voices are not)
+function voPlay(id, who, rate, vol) {
+  if (!voHas(id)) return 0; const b = SB['vo_' + id], s = AC.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
+  const g = AC.createGain(); g.gain.value = vol || 1.35; s.connect(g);
+  if (who && who.x !== undefined) { const p = panner(who.x, who === teacher ? 1.6 : 1.4, who.z); p.refDistance = 2.2; p.rolloffFactor = 0.55; g.connect(p); p.connect(master); } else g.connect(master);
+  s.start(); return b.duration / (rate || 1);
+}
+const voRate = p => 1.07 + ((p && p.i) || 0) % 3 * 0.035;
+function voKid(p, text) {
+  const id = VO_K[text]; if (!id) return 0; const g = voGirl(p) ? 'f' : 'm', o = g === 'f' ? 'm' : 'f';
+  const pick = voHas(id + g) ? id + g : voHas(id + o) ? id + o : null; return pick ? voPlay(pick, p, voRate(p)) : 0;
+}
+// a voiced line takes the subtitle at once, so the words on screen go with the voice
+function sayNow(text, ms, kind) { S.sub = [{ text, ms, kind }]; S.subOn = false; S.subT = 0; }
+
 function b64bytes(t) { const bs = atob(t.trim()), u = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) u[i] = bs.charCodeAt(i); return u; }
 function loadSfx() {
-  for (const n of SFX) {
+  for (const n of SFX.concat(VO_IDS.map(i => 'vo_' + i))) {
     const emb = document.getElementById('sfx-' + n);
     if (emb) { try { AC.decodeAudioData(b64bytes(emb.textContent).buffer, b => { SB[n] = b; for (const o of LOOPS) if (o.name === n) startLoop(o); }, () => {}); } catch (e) {} continue; }
     const x = new XMLHttpRequest(); x.open('GET', 'assets/sfx/' + n + '.mp3'); x.responseType = 'arraybuffer';
@@ -2880,7 +2901,7 @@ function bagScene() {
   after(3.0, () => camRelease());
   S.bagAnim = { t: 0 };
   after(0.45, () => { burst('lowpass', 260, 0.18, 0.7, BAG_SEAT.x, 0.6, BAG_SEAT.z); });
-  after(0.7, () => { const t = dayPick(BAG_LINES); speak(t, 1.15, 1.0); say('תלמיד: ' + t, 2600, 'speech'); p.talkUntil = performance.now() + 1500; });
+  after(0.7, () => { const t = dayPick(BAG_LINES), d = voKid(p, t); if (d) sayNow('תלמיד: ' + t, Math.max(2600, d * 1000 + 300), 'speech'); else say('תלמיד: ' + t, 2600, 'speech'); p.talkUntil = performance.now() + Math.max(1500, d * 1000); });
   after(2.2, () => { p.look = null; p.avert = -1.1; p.act = null; p.emo = 'bored'; });
   after(3.4, () => { objective('שבו בשולחן שבצד', 'side'); addSit(); });
   after(9, () => { p.avert = undefined; });
@@ -3187,9 +3208,11 @@ const ball = new T.Mesh(new T.SphereGeometry(0.12, 16, 12), new T.MeshStandardMa
 const ball2 = ball.clone(); scene.add(ball2); ball2.visible = false;
 const TAUNTS = ['יא לוזר!', 'תסתכלו עליו, חחח', 'צלם, צלם! זה הולך לטיקטוק', 'יא אפס', 'אף אחד לא סובל אותך', 'מה אתה בוכה? חחח', 'תעוף מפה', 'יא קרינג׳י', 'תעלו סטורי, תייגו אותו', 'אין לך חברים, אחי', 'יא זבל', 'מה אתה מסתכל? סתום', 'אתה שקוף פה, אתה יודע?', 'חחח תראו את הפרצוף שלו', 'יא סמרטוט', 'אף אחד לא רוצה אותך פה'];
 function hitPulse(a) { const h = $('#hit'); h.style.transition = 'none'; h.style.opacity = a; requestAnimationFrame(() => { h.style.transition = 'opacity .7s'; h.style.opacity = 0; }); }
-function taunt() { const t = TAUNTS[S.tauntI++ % TAUNTS.length]; speak(t, rnd(1.0, 1.5), rnd(1.1, 1.3)); S.sub = []; S.subOn = false; S.subT = 0; say(t, 1500, 'speech');
-  // the one saying it: the mouth moves, the face goes with the words
-  const sp = (S.amb || []).filter(p => p.active && !p.strike).sort((a, b) => facing(b.x, b.z) - facing(a.x, a.z))[0]; if (sp) { sp.talkUntil = performance.now() + 1300; sp.emo = Math.random() < 0.55 ? 'angry' : 'laugh'; } }
+function taunt() { const k = S.tauntI++ % TAUNTS.length, t = TAUNTS[k]; S.sub = []; S.subOn = false; S.subT = 0; say(t, 1500, 'speech');
+  // the one saying it: the mouth moves, the face goes with the words (a kid whose voice it is, of those facing him)
+  const all = (S.amb || []).filter(p => p.active && !p.strike).sort((a, b) => facing(b.x, b.z) - facing(a.x, a.z)), girl = VO_TG[k] === 'f';
+  const sp = all.slice(0, 4).find(p => voGirl(p) === girl) || all[0]; const d = voPlay('T' + String(k + 1).padStart(2, '0'), sp, rnd(1.05, 1.13), 1.5);
+  if (sp) { sp.talkUntil = performance.now() + Math.max(1300, d * 1000); sp.emo = Math.random() < 0.55 ? 'angry' : 'laugh'; } }
 /* ---------- the beating, up close ---------- */
 // one kid at a time steps in to about a metre, winds up, and the foot (or the fist) travels on a path that ends a hand's
 // breadth from your eyes; the view turns to whoever is coming, so you watch the leg or the arm all the way in
@@ -3364,8 +3387,12 @@ const CHAT_DAYS = [
   { from: ['נועה', '#53bdeb'], lines: [['נועה', 'בוקר טוב לכולם חוץ מאחד 🙃', '#53bdeb'], ['איתי', 'חחחחח', '#a5d66f'], ['מאיה', '😂', '#f08fbf'], ['דניאל', 'עוד יום ברצף 💀', '#ffb86b']] }
 ];
 const BAG_LINES = ['המקום הזה תפוס.', 'תפוס. תחפש מקום אחר.', 'מה, אתה לא רואה שזה תפוס?'];
-function tSay(text, ms) { speak(text, 1.0, 0.95); say('מורה: ' + text, ms || 3000, 'speech'); teacher.talkUntil = performance.now() + (ms || 3000) * 0.75; }
-function kidSay(p, text, ms, pitch) { speak(text, pitch || 1.25, 1.05); say(text, ms || 2200, 'speech'); if (p) p.talkUntil = performance.now() + 1400; }
+function tSay(text, ms) { const d = VO_T[text] ? voPlay(VO_T[text], teacher, 1, 1.5) : 0;
+  if (d) { sayNow('מורה: ' + text, Math.max(ms || 3000, d * 1000 + 350), 'speech'); teacher.talkUntil = performance.now() + d * 1000; return; }
+  say('מורה: ' + text, ms || 3000, 'speech'); teacher.talkUntil = performance.now() + (ms || 3000) * 0.75; }
+function kidSay(p, text, ms, pitch) { const d = voKid(p, text);
+  if (d) { sayNow(text, Math.max(ms || 2200, d * 1000 + 300), 'speech'); if (p) p.talkUntil = performance.now() + d * 1000; return; }
+  say(text, ms || 2200, 'speech'); if (p) p.talkUntil = performance.now() + 1400; }
 // stand up from wherever they sit and walk somewhere; cb when they get there
 function walkTo(p, x, z, cb, sp) {
   setPose(p, false); p.seated = false; p.tx = x; p.tz = z; p.speed = sp || 1.5; p.keepYaw = false; p.look = null; p.avert = undefined; p.frozen = false;
@@ -3692,8 +3719,10 @@ function attendance(t0) {
   const kids = people.filter(p => p.active && p.seated);
   after(t0, () => { if (S.tch) S.tch.lookAt = { x: 0, z: 4.5 }; tSay('בוקר טוב. נוכחות.', 1600); });
   ROLL.slice(0, 6).forEach((n, i) => {
-    after(t0 + 1.9 + i * 1.45, () => { speak(n, 1.0, 1.0); say('מורה: ' + n, 900, 'speech'); teacher.talkUntil = performance.now() + 600; });
-    after(t0 + 2.55 + i * 1.45, () => { const p = kids[(i * 5 + 2) % kids.length]; if (p) { p.talkUntil = performance.now() + 500; speak('כאן', 1.2 + (i % 3) * 0.08, 1.1); say('כאן.', 700, 'speech'); } });
+    const g = i % 2 ? 'm' : 'f';      // נועה, איתי, מאיה, דניאל, שירה, עומר
+    after(t0 + 1.9 + i * 1.45, () => { const d = voPlay('N' + (i + 1), teacher, 1, 1.5); if (d) sayNow('מורה: ' + n, 900, 'speech'); else say('מורה: ' + n, 900, 'speech'); teacher.talkUntil = performance.now() + Math.max(600, d * 1000); });
+    after(t0 + 2.55 + i * 1.45, () => { const same = kids.filter(q => voGirl(q) === (g === 'f')), pool = same.length ? same : kids, p = pool[(i * 5 + 2) % pool.length];
+      if (p) { const d = voPlay('H' + (i + 1) + g, p, voRate(p)); p.talkUntil = performance.now() + Math.max(500, d * 1000); if (d) sayNow('כאן.', 700, 'speech'); else say('כאן.', 700, 'speech'); } });
   });
   const tEnd = t0 + 1.9 + 6 * 1.45;
   after(tEnd, () => { tSay('יופי. כולם פה.', 1800); heart(); });
@@ -3913,7 +3942,7 @@ function birthdayBuzz() {
   after(1.3, () => { if (near) { camLook(() => { const q = near.phone.position; return [q.x, q.y, q.z]; }, 2.4); S.zoom = 1.0; } });
   after(4.2, () => { S.zoom = 0; });
   after(1.7, () => { level(snd.murmur, 0.36, 0.6); const a = byD[2] || kids[0]; kidSay(a, 'וואי, נועה עושה מסיבה! היום!', 2000, 1.25); a.emo = 'smile'; });
-  after(3.4, () => { const b = byD[4] || kids[1]; kidSay(b, 'כל הכיתה מוזמנת!', 1700, 1.1); b.emo = 'laugh'; gigAt(b.x, b.z, 330, 4); });
+  after(4.3, () => { const b = byD[4] || kids[1]; kidSay(b, 'כל הכיתה מוזמנת!', 1700, 1.1); b.emo = 'laugh'; gigAt(b.x, b.z, 330, 4); });
   after(4.4, () => camRelease(1.4));
   after(4.9, () => {
     // no words for him: one of them looks back at him, leans to the next one and says something; they both giggle
@@ -4821,7 +4850,7 @@ body.touch #pControls #pTouchKeys{display:grid!important}
 <div id="pwaUpd" aria-live="polite"></div>
 <script>
 (() => {
-  const BUILD = '20261213-230613-709f41';
+  const BUILD = '20261215-120234-e3b9de';
   const $q = (s) => document.querySelector(s);
   const standalone = navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches);
   const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
