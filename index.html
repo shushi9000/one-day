@@ -450,7 +450,7 @@ body.touch #start .hm-hints .nb-touch{display:inline!important}
 #end .hz-endface{display:none!important}
 #end .box{position:absolute!important;inset:0!important;margin:0!important;width:auto!important;text-align:right;z-index:3}
 #end #endDays{position:absolute!important;left:auto!important;right:14.2vw!important;top:calc(23.4vh - .805em)!important;transform:none!important;margin:0;font:800 min(11.65vh,6.55vw)/1 var(--pp)!important;color:var(--navy)!important;-webkit-text-stroke:0!important;text-shadow:-.035em .03em 0 rgba(70,70,70,.42)!important;white-space:nowrap;animation:nbIn .8s ease both!important;direction:rtl}
-#end #endMsg{position:absolute!important;left:auto!important;right:14.2vw!important;top:calc(36.2vh - .805em)!important;transform:none!important;margin:0!important;max-width:none;font:400 min(3.35vh,1.88vw)/1.55 var(--pp)!important;color:var(--nbred)!important;text-shadow:none!important;text-align:right;white-space:nowrap;text-wrap:nowrap}
+#end #endMsg{position:absolute!important;left:auto!important;right:14.2vw!important;top:calc(36.2vh - .805em)!important;transform:none!important;margin:0!important;max-width:none;font:500 min(3.35vh,1.88vw)/1.55 var(--pp)!important;color:#741511!important;text-shadow:none!important;text-align:right;white-space:nowrap;text-wrap:nowrap}
 #end #endMsg br{display:block}
 #end .row{position:absolute!important;left:auto!important;right:14.2vw!important;bottom:auto!important;top:calc(54.1vh - .805em)!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:0!important;opacity:1!important;animation:none!important;font-size:min(4.45vh,2.5vw)}
 #end .row .btn{position:relative;display:block;height:2.07em;padding:0!important;margin:0;background:none!important;border:0;box-shadow:none!important;border-radius:0;min-height:0;font:330 1em/1 var(--pp)!important;color:var(--pen)!important;cursor:pointer;animation:none!important;text-align:right}
@@ -2519,7 +2519,7 @@ function voPlay(id, who, rate, vol) {
 const voRate = p => 1.07 + ((p && p.i) || 0) % 3 * 0.035;
 function voKid(p, text) {
   const id = VO_K[text]; if (!id) return 0; const g = voGirl(p) ? 'f' : 'm', o = g === 'f' ? 'm' : 'f';
-  const pick = voHas(id + g) ? id + g : voHas(id + o) ? id + o : null; return pick ? voPlay(pick, p, voRate(p)) : 0;
+  const pick = voHas(id + g) ? id + g : voHas(id + o) ? id + o : voHas(id) ? id : null; return pick ? voPlay(pick, p, voRate(p)) : 0;
 }
 // a voiced line takes the subtitle at once, so the words on screen go with the voice
 function sayNow(text, ms, kind) { S.sub = [{ text, ms, kind }]; S.subOn = false; S.subT = 0; }
@@ -4876,7 +4876,7 @@ body.touch #pControls #pTouchKeys{display:grid!important}
 <div id="pwaUpd" aria-live="polite"></div>
 <script>
 (() => {
-  const BUILD = '20261215-142121-bf1018';
+  const BUILD = '20261215-144403-98754f';
   const $q = (s) => document.querySelector(s);
   const standalone = navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches);
   const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
