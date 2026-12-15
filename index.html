@@ -2584,6 +2584,31 @@ function giggle(dest, f0, n, delay) {
   }
 }
 function gigAt(x, z, f0, n) { if (!AC) return; const pn = panner(x, 1.5, z); pn.connect(master); giggle(pn, f0, n); }
+
+// ---- the home screen's music box, and the box winding down on the exit screen ----
+const UIA = {};
+function uiAudio(n) {
+  if (UIA[n]) return UIA[n];
+  const emb = document.getElementById('sfx-' + n); let src = 'assets/sfx/' + n + '.mp3';
+  if (emb) { try { src = URL.createObjectURL(new Blob([b64bytes(emb.textContent)], { type: 'audio/mpeg' })); } catch (e) {} }
+  const a = new Audio(src); a.preload = 'auto'; return (UIA[n] = a);
+}
+function uiFade(a, to, ms, then) {
+  clearInterval(a._f); const from = a.volume, t0 = performance.now();
+  a._f = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { clearInterval(a._f); if (then) then(); } }, 30);
+}
+const homeShown = () => !$('#start').hidden && !S.running && $('#bye').hidden;
+function menuMusic(on) {
+  const a = uiAudio('menu'); a.loop = true;
+  if (on) { if (!a.paused && !a._off) return; a._off = false; if (a.paused) a.volume = 0; try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} uiFade(a, 0.5, 2500); }
+  else { if (a.paused) return; a._off = true; uiFade(a, 0, 900, () => { if (a._off) a.pause(); }); }
+}
+function exitSound(on) {
+  const a = uiAudio('exitfx');
+  if (on) { clearInterval(a._f); a.currentTime = 0; a.volume = 0.85; try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+  else if (!a.paused) uiFade(a, 0, 600, () => a.pause());
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { if (homeShown() && (uiAudio('menu').paused || uiAudio('menu')._off)) menuMusic(true); }, { passive: true }));
 let heVoice = null;
 function pickVoice() { try { const vs = window.speechSynthesis.getVoices(); heVoice = vs.find(v => /^(he|iw)/i.test(v.lang)) || null; } catch (e) { heVoice = null; } }
 if (window.speechSynthesis) { pickVoice(); try { window.speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
@@ -4462,7 +4487,7 @@ function setMode(m) {
   scr.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open)));
   scr.querySelectorAll('.hm-back').forEach(b => b.addEventListener('click', close));
   $('#quit').addEventListener('click', quitGame);
-  $('#byeBack').addEventListener('click', () => { const y = $('#bye'); y.classList.remove('on'); y.hidden = true; $('#go').focus(); });
+  $('#byeBack').addEventListener('click', () => { const y = $('#bye'); y.classList.remove('on'); y.hidden = true; $('#go').focus(); menuMusic(true); });
   window.addEventListener('keydown', e => {
     if (scr.hidden || S.running || !$('#bye').hidden) return;
     const down = e.code === 'ArrowDown' || e.code === 'KeyS', up = e.code === 'ArrowUp' || e.code === 'KeyW';
@@ -4473,7 +4498,7 @@ function setMode(m) {
 // quit: inside the Mac app the window closes; a browser tab cannot close itself, so it fades out with a goodbye
 function quitGame() {
   try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.quit) { window.webkit.messageHandlers.quit.postMessage('quit'); return; } } catch (e) {}
-  const y = $('#bye'); y.hidden = false; requestAnimationFrame(() => y.classList.add('on')); setTimeout(() => $('#byeBack').focus(), 600);
+  menuMusic(false); const y = $('#bye'); y.hidden = false; requestAnimationFrame(() => y.classList.add('on')); setTimeout(() => $('#byeBack').focus(), 600);
 }
 function visibleScreen() { if (!$('#end').hidden) return $('#end'); if (!$('#start').hidden) return $('#start'); return null; }
 function openMenu() {
@@ -4481,9 +4506,9 @@ function openMenu() {
   S.paused = true; document.body.classList.remove('playing'); hush();
   if (AC) AC.suspend().catch(() => {});
   const dn = S.done || 1; $('#endDays').textContent = dn === 1 ? 'שרדת יום אחד.' : 'שרדת ' + dn + ' ימים.';
-  $('#end').hidden = false; $('#back').focus();
+  $('#end').hidden = false; $('#back').focus(); exitSound(true);
 }
-function resume() { $('#end').hidden = true; S.paused = false; document.body.classList.add('playing'); CX = window.innerWidth / 2; CY = window.innerHeight / 2; if (AC) AC.resume().catch(() => {}); }
+function resume() { exitSound(false); $('#end').hidden = true; S.paused = false; document.body.classList.add('playing'); CX = window.innerWidth / 2; CY = window.innerHeight / 2; if (AC) AC.resume().catch(() => {}); }
 function goHome() {
   if (S.vr) exitVR();
   $('#end').hidden = true; S.paused = false; S.running = false; clearTimers();
@@ -4491,7 +4516,7 @@ function goHome() {
   for (const k of ['murmur', 'whisper', 'yard', 'breath', 'drone', 'hall', 'wind', 'atmos', 'heartL', 'run']) level(snd[k], 0, 0.05); hush(); S.phoneUp = false; homeReset();
   $('#dim').style.opacity = 0; $('#card').style.opacity = 0; $('#card').classList.remove('on'); fading = false; lidRun++; lids(0, 0);
   S.cardWait = null; $('#card').classList.remove('wait'); document.querySelectorAll('.hm-panel').forEach(p => { p.hidden = true; }); $('#hmMain').hidden = false; $('#start .hm').classList.remove('panel');
-  $('#start').hidden = false; $('#go').focus();
+  $('#start').hidden = false; $('#go').focus(); exitSound(false); menuMusic(true);
 }
 window.addEventListener('keydown', e => {
   if (S.cardWait && ['KeyE', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); S.cardWait(); return; }
@@ -4577,12 +4602,13 @@ $('#back').addEventListener('click', resume);
 $('#again').addEventListener('click', goHome);
 function startGame() {
   try { if (window.speechSynthesis) { pickVoice(); window.speechSynthesis.speak(new SpeechSynthesisUtterance('')); } } catch (e) {}
-  initAudio(); if (AC && AC.resume) AC.resume().catch(() => {});
+  initAudio(); if (AC && AC.resume) AC.resume().catch(() => {}); menuMusic(false); exitSound(false);
   $('#start').hidden = true; $('#hud').classList.add('on'); S.running = true; S.paused = false;
   document.body.classList.add('playing'); CX = window.innerWidth / 2; CY = window.innerHeight / 2;
   startDay(1); lidRun++; lids(58, 0); $('#dim').style.opacity = 1; card('יום 1', '07:58', 1800).then(unfade);
 }
 $('#go').addEventListener('click', () => { if (S.vr) exitVR(); startGame(); });
+setTimeout(() => { if (homeShown()) menuMusic(true); }, 500);
 const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -4850,7 +4876,7 @@ body.touch #pControls #pTouchKeys{display:grid!important}
 <div id="pwaUpd" aria-live="polite"></div>
 <script>
 (() => {
-  const BUILD = '20261215-120234-e3b9de';
+  const BUILD = '20261215-142121-bf1018';
   const $q = (s) => document.querySelector(s);
   const standalone = navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches);
   const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();

@@ -1,9 +1,9 @@
 /* one day – offline + updates.
    Every file is kept under its own hash, so a new build only downloads the files that changed.
    The page itself is always asked from the network first: an update shows up on the next opening. */
-const BUILD = '20261215-120234-e3b9de';
+const BUILD = '20261215-142121-bf1018';
 const FILES = {
-"index.html": "3d85555ca941",
+"index.html": "2723f4294b96",
 "manifest.webmanifest": "fcba64c2ae3d",
 "assets/player.z.txt": "1906dbcce6fc",
 "assets/boy1.z.txt": "a1e2c5d5d519",
@@ -59,8 +59,9 @@ const FILES = {
 "assets/sfx/vo_T07.mp3": "96aa598c563a",
 "assets/sfx/vo_N1.mp3": "bdcdf0d59655",
 "assets/sfx/vo_T12.mp3": "214fbd384efa",
-"assets/sfx/vo_E01f.mp3": "6460335a6bc7",
+"assets/sfx/vo_E01f.mp3": "6b9816bdd060",
 "assets/sfx/vo_N3.mp3": "ef3b43d4ac35",
+"assets/sfx/exitfx.mp3": "49ea86ff845d",
 "assets/sfx/vo_T11.mp3": "0d8cd3c981e4",
 "assets/sfx/vo_C01.mp3": "8e283cb0bc50",
 "assets/sfx/hum.mp3": "890780fea420",
@@ -69,6 +70,7 @@ const FILES = {
 "assets/sfx/vo_D01m.mp3": "680c06a5d97e",
 "assets/sfx/vo_T06.mp3": "2afc0b5407fe",
 "assets/sfx/laughGroup.mp3": "c41c2708a3f0",
+"assets/sfx/menu.mp3": "74b13c7661a3",
 "assets/sfx/vo_D04m.mp3": "daf891a8b768",
 "assets/sfx/vo_T08.mp3": "c6db31ec92db",
 "assets/sfx/vo_C05f.mp3": "749b5db17b4e",
@@ -90,8 +92,8 @@ const FILES = {
 "assets/sfx/vo_C02f.mp3": "71805b2e10f6",
 "assets/sfx/creak.mp3": "18d418caf2ce",
 "assets/sfx/vo_H6m.mp3": "ba2df24a1125",
-"assets/sfx/vo_A01m.mp3": "2e735121a467",
-"assets/sfx/vo_C07.mp3": "f5f131319cc3",
+"assets/sfx/vo_A01m.mp3": "6a57ea0c1089",
+"assets/sfx/vo_C07.mp3": "cf75a2c73b65",
 "assets/sfx/fall.mp3": "4f17ab83377b",
 "assets/sfx/breath.mp3": "f0b7a85bec8a",
 "assets/sfx/vo_D05f.mp3": "2e8fe0c731a1",
@@ -103,7 +105,7 @@ const FILES = {
 "assets/sfx/vo_T13.mp3": "e0a529282c91",
 "assets/sfx/giggle.mp3": "7dbdee1e5aa5",
 "assets/sfx/punch.mp3": "8b4cec857ee0",
-"assets/sfx/vo_A04f.mp3": "77a2bd0912e7",
+"assets/sfx/vo_A04f.mp3": "a659bf4e10f3",
 "assets/sfx/vo_N6.mp3": "bc32db90f97f",
 "assets/sfx/vo_H4m.mp3": "905ef5b30d58",
 "assets/sfx/vo_D01f.mp3": "b14d222604ce",
