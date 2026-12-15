@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-title" content="one day">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -461,6 +461,11 @@ body.touch #start .hm-hints .nb-touch{display:inline!important}
 #end .row .btn:focus>span::before,#end .row .btn:hover>span::before{opacity:1;transform:none}
 #end .nb-help{position:absolute;right:14.2vw;top:calc(85.8vh - .805em);margin:0;font:400 min(2.85vh,1.6vw)/1.6 var(--pp);color:var(--navy);text-align:right;white-space:nowrap}
 #end .nb-help span{font-weight:330;font-size:.91em}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-touch-callout:none}
+html{touch-action:manipulation}
+#c,.hud,#card,#dim,#flash{touch-action:none}
+#touch button,#exit{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#touch button.down{filter:brightness(1.45);transform:scale(.95)}
 </style>
 </head>
 <body>
@@ -655,13 +660,25 @@ function rotStyle(st, w, h) {
   if (VRROT) { st.inset = 'auto'; st.width = w + 'px'; st.height = h + 'px'; st.left = '50%'; st.top = '50%'; st.transform = 'translate(-50%,-50%) rotate(' + VRROT + 'deg)'; }
   else { st.inset = ''; st.width = ''; st.height = ''; st.left = ''; st.top = ''; st.transform = ''; }
 }
+let RSZ = { w: 0, h: 0, iw: 0, ih: 0, pr: 0 }, rszT = 0;
 function resize() {
-  let w = window.innerWidth, h = window.innerHeight;
+  const iw = window.innerWidth, ih = window.innerHeight; let w = iw, h = ih;
   if (VRROT) { const t = w; w = h; h = t; }
   rotStyle(canvas.style, w, h); const vh = document.getElementById('vrhud'); if (vh) rotStyle(vh.style, w, h);
+  // draw for the box that is really on screen (an iPhone can still report the old size right after it turns), so nothing stretches
+  if (!VRROT) { const cw = canvas.clientWidth, ch = canvas.clientHeight; if (cw > 0 && ch > 0) { w = cw; h = ch; } }
+  RSZ = { w, h, iw, ih, pr: renderer.getPixelRatio() };
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize); resize();
+function resizeSoon() { resize(); setTimeout(resize, 120); setTimeout(resize, 450); setTimeout(resize, 1100); }
+function resizeCheck(now) {
+  if (now - rszT < 250) return; rszT = now;
+  const cw = VRROT ? RSZ.w : canvas.clientWidth, ch = VRROT ? RSZ.h : canvas.clientHeight;
+  if (window.innerWidth !== RSZ.iw || window.innerHeight !== RSZ.ih || (cw > 0 && Math.abs(cw - RSZ.w) > 1) || (ch > 0 && Math.abs(ch - RSZ.h) > 1)) resize();
+}
+window.addEventListener('resize', resizeSoon); window.addEventListener('orientationchange', resizeSoon);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeSoon);
+resize();
 
 /* ---------- helpers ---------- */
 const matCache = {};
@@ -2608,7 +2625,29 @@ function exitSound(on) {
   if (on) { clearInterval(a._f); a.currentTime = 0; a.volume = 0.85; try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
   else if (!a.paused) uiFade(a, 0, 600, () => a.pause());
 }
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { if (homeShown() && (uiAudio('menu').paused || uiAudio('menu')._off)) menuMusic(true); }, { passive: true }));
+// an iPhone on silent mutes Web Audio unless the page asks for "playback" (Safari 16.4+); older iPhones get the same from a
+// silent <audio> that keeps playing. And a finger's pointerdown/touchstart doesn't count as a gesture - touchend and click do.
+const IOS_A = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function setPlayback() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} }
+setPlayback();
+let keepA = null;
+function keepAlive() {
+  if (!IOS_A || keepA || (navigator.audioSession && navigator.audioSession.type === 'playback')) return;
+  try {
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w4 = (o, t) => { for (let i = 0; i < 4; i++) b[o + i] = t.charCodeAt(i); };
+    w4(0, 'RIFF'); v.setUint32(4, 36 + n, true); w4(8, 'WAVE'); w4(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w4(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    keepA = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); keepA.loop = true; keepA.setAttribute('playsinline', '');
+    const pr = keepA.play(); if (pr && pr.catch) pr.catch(() => { keepA = null; });
+  } catch (e) { keepA = null; }
+}
+function audioUnlock() {
+  setPlayback(); keepAlive();
+  if (AC && AC.state !== 'running' && AC.resume) { try { AC.resume().catch(() => {}); } catch (e) {} }
+  if (homeShown() && (uiAudio('menu').paused || uiAudio('menu')._off)) menuMusic(true);
+}
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, audioUnlock, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running' && AC.resume) { try { AC.resume().catch(() => {}); } catch (e) {} } });
 let heVoice = null;
 function pickVoice() { try { const vs = window.speechSynthesis.getVoices(); heVoice = vs.find(v => /^(he|iw)/i.test(v.lang)) || null; } catch (e) { heVoice = null; } }
 if (window.speechSynthesis) { pickVoice(); try { window.speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
@@ -4532,11 +4571,11 @@ window.addEventListener('pointermove', e => {
     const moved = Math.abs(e.clientX - lastMX) + Math.abs(e.clientY - lastMY) > 3; lastMX = e.clientX; lastMY = e.clientY;
     if (moved || inputMode === 'kbm') { setMode('kbm'); CX = e.clientX; CY = e.clientY; }
   }
-  else if (drag) { look((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4); drag = { x: e.clientX, y: e.clientY }; }
+  else if (drag && e.pointerId === drag.id) { look((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4); drag.x = e.clientX; drag.y = e.clientY; }
 });
 document.documentElement.addEventListener('mouseleave', () => { CX = window.innerWidth / 2; CY = window.innerHeight / 2; });
-canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && !(S.vr && dev.ok)) drag = { x: e.clientX, y: e.clientY }; });
-window.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && !(S.vr && dev.ok)) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (drag && e.pointerId === drag.id) drag = null; });
 canvas.addEventListener('click', () => { if (S.cardWait) { S.cardWait(); return; } if (S.running && !S.paused) act(); });
 $('#card').addEventListener('click', () => { if (S.cardWait) S.cardWait(); });
 function look(mx, my) { if (CAM.on) return; PL.yaw -= mx * 0.0024; PL.pitch = Math.max(-1.35, Math.min(1.2, PL.pitch - my * 0.0024)); }
@@ -4594,7 +4633,19 @@ function pollPad(dt) {
   if (hit(0)) { if (S.cardWait) S.cardWait(); else if (hot) hot.click(); else act(); }
   if (hit(9)) openMenu();
 }
-function hold(id, k) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touch[k] = false; }); }
+function hold(id, k) {
+  const b = $(id), on = () => { touch[k] = true; b.classList.add('down'); }, off = () => { touch[k] = false; b.classList.remove('down'); };
+  b.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); on(); }, { passive: false });
+  for (const ev of ['touchend', 'touchcancel']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); if (!e.targetTouches.length) off(); }, { passive: false });
+  b.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); on(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, e => { if (e.pointerType !== 'touch') off(); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+function letGo() { touch.f = touch.b = false; document.querySelectorAll('#touch .down').forEach(b => b.classList.remove('down')); }
+window.addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+// no pinch-zoom on an iPhone (it ignores user-scalable), so two fingers - one walking, one looking - never zoom the page
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+$('#tAct').addEventListener('contextmenu', e => e.preventDefault());
 hold('#tFwd', 'f'); hold('#tBack', 'b'); $('#tAct').addEventListener('click', act);
 if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { $('#touch').style.display = 'flex'; document.body.classList.add('touch'); }
 $('#exit').addEventListener('click', openMenu);
@@ -4715,12 +4766,20 @@ function renderMirror() {
   if (!mirrorClip) mirrorClip = new T.Plane(new T.Vector3(0, 0, 1), -(MZ + 0.004));
   mirrorPrep(true); mirror.visible = false; renderer.clippingPlanes = [mirrorClip]; renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); renderer.clippingPlanes = []; mirror.visible = true; mirrorPrep(false);
 }
+const PERF = { on: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches), t: 0, n: 0, cool: 0 };
+function perfTick(raw) {
+  if (!PERF.on || S.vr || !S.running || S.paused || document.hidden || raw > 0.4) { PERF.t = 0; PERF.n = 0; return; }
+  if (PERF.cool > 0) { PERF.cool -= raw; return; }
+  PERF.t += raw; PERF.n++; if (PERF.t < 2.5) return;
+  const fps = PERF.n / PERF.t, cur = renderer.getPixelRatio(); PERF.t = 0; PERF.n = 0;
+  if (fps < 27 && cur > 0.81) { renderer.setPixelRatio(Math.max(0.8, Math.round(cur * 0.8 * 100) / 100)); resize(); PERF.cool = 1.5; }
+}
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, clock.getDelta()); tm += dt; const y0 = PL.yaw;
+  const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt); tm += dt; const y0 = PL.yaw; resizeCheck(performance.now()); perfTick(rawDt);
   pollPad(dt); if (!S.vr) cursorLook(dt); else vrOrient();
   if (S.running && !S.paused) {
-    movePlayer(dt);
+    movePlayer(Math.min(0.1, rawDt));
     for (const t of S.timers.slice()) { t.t -= dt; if (t.t <= 0) { S.timers.splice(S.timers.indexOf(t), 1); if (t.phase === S.phase) t.fn(); } }
     updGuide(dt);
     if (S.phase === 'morning') { if (S.step === 'enter' && PL.z > 0.6) onEnter(); if (S.step === 'inside' && S.seatV === 'race') raceLogic(dt); if (S.step === 'whisper') whisperLogic(dt); if (S.step === 'pairs') pairsLogic(dt); updWhisper(dt); teacherLogic(dt); }
@@ -4876,7 +4935,7 @@ body.touch #pControls #pTouchKeys{display:grid!important}
 <div id="pwaUpd" aria-live="polite"></div>
 <script>
 (() => {
-  const BUILD = '20261215-144403-98754f';
+  const BUILD = '20261215-194118-731e77';
   const $q = (s) => document.querySelector(s);
   const standalone = navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches);
   const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();

@@ -1,9 +1,9 @@
 /* one day – offline + updates.
    Every file is kept under its own hash, so a new build only downloads the files that changed.
    The page itself is always asked from the network first: an update shows up on the next opening. */
-const BUILD = '20261215-144403-98754f';
+const BUILD = '20261215-194118-731e77';
 const FILES = {
-"index.html": "c8a735eda928",
+"index.html": "64994b13c971",
 "manifest.webmanifest": "fcba64c2ae3d",
 "assets/player.z.txt": "1906dbcce6fc",
 "assets/boy1.z.txt": "a1e2c5d5d519",
@@ -169,10 +169,22 @@ self.addEventListener('fetch', (e) => {
   }
   if (p && FILES[p]) {
     e.respondWith((async () => {
-      const c = await caches.open(CACHE), k = keyOf(p), hit = await c.match(k); if (hit) return hit;
+      const c = await caches.open(CACHE), k = keyOf(p), hit = await c.match(k); if (hit) return ranged(req, hit);
       const r = await fetch(new URL(p + '?h=' + FILES[p], self.registration.scope).href);
-      if (r.ok) try { await c.put(k, r.clone()); } catch (err) {}
+      if (r.ok) { try { await c.put(k, r.clone()); } catch (err) {} return ranged(req, r); }
       return r;
     })());
   }
 });
+
+// <audio> asks for byte ranges, and Safari plays nothing unless it gets a 206 back (the menu music, the exit sound)
+async function ranged(req, res) {
+  const range = req.headers.get('range'); if (!range || res.status !== 200) return res;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim()); if (!m) return res;
+  const buf = await res.arrayBuffer(), size = buf.byteLength;
+  let start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]), end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  return new Response(buf.slice(start, end + 1), { status: 206, statusText: 'Partial Content', headers: {
+    'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg', 'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+    'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' } });
+}
